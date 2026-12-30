@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>系统健康度评估</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        .chart-container { width: 100%; height: 400px; margin: 20px 0; }
+        @media (max-width: 768px) {
+            .chart-container { height: 300px; }
+            .status-cards { grid-template-columns: 1fr; }
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 2s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <h1>功率模块系统健康度评估</h1>
+    
+    <div id="loading" style="display:none;">
+        <div class="spinner"></div>
+        <p>数据加载中...</p>
+    </div>
+    
+    <div id="score-gauge" class="chart-container"></div>
+    <div id="dimension-radar" class="chart-container"></div>
+    <div id="history-trend" class="chart-container"></div>
+    <div id="alerts-panel" class="chart-container">
+        <h3>系统告警</h3>
+        <ul id="alerts-list"></ul>
+    </div>
+
+    <script>
+        // 初始化图表
+        const scoreChart = echarts.init(document.getElementById('score-gauge'));
+        const radarChart = echarts.init(document.getElementById('dimension-radar'));
+        const trendChart = echarts.init(document.getElementById('history-trend'));
+
+        // 从API获取数据
+        function fetchData() {
+            document.getElementById('loading').style.display = 'block';
+            fetch('/api/health')
+                .then(response => {
+                    if (!response.ok) throw new Error('Network response was not ok');
+                    return response.json();
+                })
+                .then(data => {
+                    updateCharts(data);
+                    updateAlerts(data);
+                    document.getElementById('loading').style.display = 'none';
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('loading').style.display = 'none';
+                });
+        }
+
+        // 更新图表
+        function updateCharts(data) {
+            // 仪表盘配置
+            scoreChart.setOption({
+                animationDuration: 2000,
+                animationEasing: 'elasticOut',
+                series: [{
+                    type: 'gauge',
+                    detail: { formatter: '{value}%' },
+                    data: [{ value: data.overall_score || 0, name: '健康度' }]
+                }]
+            });
+
+            // 雷达图配置
+            radarChart.setOption({
+                animationDuration: 2000,
+                radar: {
+                    indicator: (data.dimensions || []).map(d => ({ name: d.name || '', max: 100 }))
+                },
+                series: [{
+                    data: [{ value: (data.dimensions || []).map(d => d.score || 0) }]
+                }]
+            });
+
+            // 趋势图配置
+            trendChart.setOption({
+                animationDuration: 2000,
+                xAxis: { type: 'category', data: (data.history || []).map(h => h.time || '') },
+                yAxis: { type: 'value', max: 100 },
+                series: [{
+                    data: (data.history || []).map(h => h.score || 0),
+                    type: 'line'
+                }]
+            });
+        }
+
+        // 更新告警
+        function updateAlerts(data) {
+            const alertsList = document.getElementById('alerts-list');
+            if (alertsList && data.alerts) {
+                alertsList.innerHTML = data.alerts.map(alert => 
+                    `<li class="${alert.level || 'info'}">${alert.message || ''}</li>`
+                ).join('');
+            }
+        }
+
+        // 主题切换
+        const themes = {
+            light: {
+                backgroundColor: '#fff',
+                textColor: '#333'
+            },
+            dark: {
+                backgroundColor: '#222',
+                textColor: '#eee'
+            }
+        };
+
+        function switchTheme(theme) {
+            if (themes[theme]) {
+                document.body.style.backgroundColor = themes[theme].backgroundColor;
+                document.body.style.color = themes[theme].textColor;
+            }
+        }
+
+        // 初始化
+        fetchData();
+        setInterval(fetchData, 10000); // 每10秒刷新
+    </script>
+</body>
+</html>
+<div class="status-cards">
+    <div class="card" v-for="device in devices">
+        <h4>{{ device.name }}</h4>
+        <div class="status" :class="device.status"></div>
+        <p>温度: {{ device.temp }}°C</p>
+    </div>
+</div>
+const themes = {
+    light: {
+        backgroundColor: '#fff',
+        textColor: '#333'
+    },
+    dark: {
+        backgroundColor: '#222',
+        textColor: '#eee'
+    }
+};
+
+function switchTheme(theme) {
+    document.body.style.backgroundColor = themes[theme].backgroundColor;
+    document.body.style.color = themes[theme].textColor;
+}
+
+<style>
+    /* 新增渐变背景和阴影效果 */
+    .chart-container {
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        border-radius: 8px;
+        padding: 15px;
+        transition: all 0.3s ease;
+    }
+    
+    .chart-container:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+    }
+    
+    /* 告警样式增强 */
+    #alerts-panel li {
+        padding: 8px 12px;
+        margin: 5px 0;
+        border-left: 4px solid;
+        transition: all 0.2s;
+    }
+    
+    #alerts-panel li:hover {
+        transform: scale(1.02);
+    }
+    
+    /* 主题切换按钮样式 */
+    .theme-switcher {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 100;
+    }
+</style>
+
+<!-- 添加主题切换按钮 -->
+<div class="theme-switcher">
+    <button onclick="switchTheme('light')">浅色主题</button>
+    <button onclick="switchTheme('dark')">深色主题</button>
+</div>
+
+<script>
+    // 增强图表配置
+    function updateCharts(data) {
+        // 仪表盘增强
+        scoreChart.setOption({
+            backgroundColor: 'transparent',
+            series: [{
+                axisLine: {
+                    lineStyle: {
+                        width: 30,
+                        color: [[0.3, '#67e0e3'], [0.7, '#37a2da'], [1, '#fd666d']]
+                    }
+                },
+                pointer: { show: false },
+                detail: {
+                    fontSize: 28,
+                    fontWeight: 'bold',
+                    color: 'auto'
+                }
+            }]
+        });
+        
+        // 雷达图增强
+        radarChart.setOption({
+            radar: {
+                splitArea: { show: false },
+                axisLine: { lineStyle: { color: 'rgba(0, 0, 0, 0.3)' } }
+            },
+            series: [{
+                areaStyle: { color: 'rgba(55, 162, 218, 0.3)' },
+                lineStyle: { width: 3 }
+            }]
+        });
+        
+        // 趋势图增强
+        trendChart.setOption({
+            series: [{
+                smooth: true,
+                symbol: 'circle',
+                symbolSize: 8,
+                lineStyle: { width: 3 },
+                itemStyle: { color: '#37a2da' }
+            }]
+        });
+    }
+    
+    // 添加图表自适应
+    window.addEventListener('resize', function() {
+        scoreChart.resize();
+        radarChart.resize();
+        trendChart.resize();
+    });
+</script>

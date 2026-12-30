@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>功率模块寿命预测可视化</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        .chart-container {
+            width: 800px;
+            height: 400px;
+            margin: 20px auto;
+        }
+    </style>
+</head>
+<body>
+    <h1 style="text-align: center;">功率模块寿命预测结果</h1>
+    
+    <div id="lifetime-chart" class="chart-container"></div>
+    <div id="performance-chart" class="chart-container"></div>
+    <div id="health-chart" class="chart-container"></div>
+
+    <script>
+        // 初始化图表
+        const lifetimeChart = echarts.init(document.getElementById('lifetime-chart'));
+        const performanceChart = echarts.init(document.getElementById('performance-chart'));
+        const healthChart = echarts.init(document.getElementById('health-chart'));
+
+        // 从API获取数据
+        async function fetchData() {
+            const response = await fetch('/api/predictions/latest');
+            return await response.json();
+        }
+
+        // 渲染图表
+        async function renderCharts() {
+            const data = await fetchData();
+            
+            // 寿命预测图表
+            lifetimeChart.setOption({
+                title: { text: '剩余寿命预测(小时)' },
+                tooltip: {},
+                xAxis: { data: data.time_labels },
+                yAxis: {},
+                series: [{
+                    name: '预测寿命',
+                    type: 'line',
+                    data: data.predicted_life
+                }]
+            });
+            
+            // 性能指标图表
+            performanceChart.setOption({
+                title: { text: '性能指标趋势' },
+                tooltip: { trigger: 'axis' },
+                legend: { data: ['电压', '电流', '温度'] },
+                xAxis: { data: data.time_labels },
+                yAxis: {},
+                series: [
+                    { name: '电压', type: 'line', data: data.voltage },
+                    { name: '电流', type: 'line', data: data.current },
+                    { name: '温度', type: 'line', data: data.temperature }
+                ]
+            });
+            
+            // 健康状态图表
+            healthChart.setOption({
+                title: { text: '系统健康状态' },
+                tooltip: { trigger: 'item' },
+                series: [{
+                    name: '健康状态',
+                    type: 'pie',
+                    radius: '50%',
+                    data: [
+                        { value: data.health_score, name: '健康' },
+                        { value: 100-data.health_score, name: '风险' }
+                    ]
+                }]
+            });
+        }
+
+        // 初始渲染
+        renderCharts();
+        
+        // 每10秒刷新数据
+        setInterval(renderCharts, 10000);
+    </script>
+</body>
+</html>

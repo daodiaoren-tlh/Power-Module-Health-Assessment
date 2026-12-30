@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>功率模块实时监控</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.7.2/dist/socket.io.min.js"></script>
+    <style>
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            padding: 20px;
+        }
+        .chart-container {
+            height: 300px;
+            border: 1px solid #eee;
+            border-radius: 5px;
+            padding: 10px;
+        }
+        .gauge-container {
+            height: 250px;
+        }
+    </style>
+</head>
+<body>
+    <h1 style="text-align: center;">功率模块实时监控</h1>
+    
+    <div class="dashboard">
+        <div id="voltage-chart" class="chart-container"></div>
+        <div id="current-chart" class="chart-container"></div>
+        <div id="temperature-chart" class="chart-container"></div>
+        <div id="efficiency-gauge" class="gauge-container"></div>
+        <div id="health-gauge" class="gauge-container"></div>
+        <div id="lifetime-gauge" class="gauge-container"></div>
+    </div>
+
+    <script>
+        // 初始化所有图表
+        const charts = {
+            voltage: echarts.init(document.getElementById('voltage-chart')),
+            current: echarts.init(document.getElementById('current-chart')),
+            temperature: echarts.init(document.getElementById('temperature-chart')),
+            efficiency: echarts.init(document.getElementById('efficiency-gauge')),
+            health: echarts.init(document.getElementById('health-gauge')),
+            lifetime: echarts.init(document.getElementById('lifetime-gauge'))
+        };
+
+        // 连接WebSocket服务器
+        const socket = io('ws://localhost:3000');
+
+        // 监听实时数据更新
+        socket.on('realtime_data', (data) => {
+            updateCharts(data);
+        });
+
+        // 更新图表函数
+        function updateCharts(data) {
+            // 电压图表
+            charts.voltage.setOption({
+                title: { text: '电压变化趋势', left: 'center' },
+                tooltip: { trigger: 'axis' },
+                xAxis: { type: 'category', data: data.timeLabels },
+                yAxis: { type: 'value', name: '电压(V)' },
+                series: [{ 
+                    name: '电压', 
+                    type: 'line', 
+                    data: data.voltage,
+                    smooth: true,
+                    lineStyle: { color: '#5470C6' }
+                }]
+            });
+
+            // 温度仪表盘
+            charts.temperature.setOption({
+                title: { text: '实时温度', left: 'center' },
+                tooltip: { formatter: '{a} <br/>{b} : {c}°C' },
+                series: [{
+                    name: '温度',
+                    type: 'gauge',
+                    min: 0,
+                    max: 100,
+                    detail: { formatter: '{value}°C' },
+                    data: [{ value: data.temperature, name: '温度' }]
+                }]
+            });
+
+            // 寿命预测仪表盘
+            charts.lifetime.setOption({
+                title: { text: '预测剩余寿命', left: 'center' },
+                tooltip: { formatter: '{a} <br/>{b} : {c}小时' },
+                series: [{
+                    name: '寿命',
+                    type: 'gauge',
+                    min: 0,
+                    max: 1000,
+                    detail: { formatter: '{value}小时' },
+                    data: [{ value: data.predictedLife, name: '剩余寿命' }]
+                }]
+            });
+        }
+
+        // 窗口大小变化时重绘图表
+        window.addEventListener('resize', function() {
+            Object.values(charts).forEach(chart => chart.resize());
+        });
+    </script>
+</body>
+</html>
